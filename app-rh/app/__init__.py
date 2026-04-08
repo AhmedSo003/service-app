@@ -1,0 +1,42 @@
+import os
+import time
+from flask import Flask
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import text
+
+db = SQLAlchemy()
+
+
+def wait_for_database(app, retries=20, delay=3):
+    with app.app_context():
+        for attempt in range(1, retries + 1):
+            try:
+                db.session.execute(text("SELECT 1"))
+                db.create_all()
+                print("Database for HR app is ready.")
+                return
+            except Exception as e:
+                db.session.rollback()
+                print(f"[RH] Waiting for database ({attempt}/{retries}): {e}")
+                time.sleep(delay)
+
+        raise RuntimeError("HR database is not reachable after several retries.")
+
+
+def create_app():
+    app = Flask(__name__)
+
+    app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "default-hr-secret")
+    app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("DATABASE_URL")
+    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+    db.init_app(app)
+
+    from . import models
+    from .routes import main
+
+    app.register_blueprint(main)
+
+    wait_for_database(app)
+
+    return app

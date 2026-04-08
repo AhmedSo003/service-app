@@ -1,0 +1,62 @@
+services:
+  app-dev:
+    build: ./app-dev
+    container_name: flask-app-dev
+    environment:
+      DATABASE_URL: postgresql://dev_user:DevPass2026!@db-dev:5432/dev_db
+      SECRET_KEY: dev-secret-key
+    depends_on:
+      - db-dev
+    ports:
+      - "5001:5000"
+    restart: unless-stopped
+    networks:
+      - internal
+
+  db-dev:
+    image: postgres:16-alpine
+    container_name: postgres-dev
+    environment:
+      POSTGRES_DB: dev_db
+      POSTGRES_USER: dev_user
+      POSTGRES_PASSWORD: DevPass2026!
+    volumes:
+      - dev_db_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - internal
+
+  app-rh:
+    build: ./app-rh
+    container_name: flask-app-rh
+    environment:
+      DATABASE_URL: postgresql://hr_user:HrPass2026!@db-rh:5432/hr_db
+      SECRET_KEY: hr-secret-key
+    depends_on:
+      - db-rh
+    ports:
+      - "5002:5000"
+    restart: unless-stopped
+    networks:
+      - internal
+
+  db-rh:
+    image: postgres:16-alpine
+    container_name: postgres-rh
+    environment:
+      POSTGRES_DB: hr_db
+      POSTGRES_USER: hr_user
+      POSTGRES_PASSWORD: HrPass2026!
+    volumes:
+      - hr_db_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - internal
+
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  dev_db_data:
+  hr_db_data:
