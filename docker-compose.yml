@@ -1,62 +1,78 @@
 services:
-  app-dev:
-    build: ./app-dev
-    container_name: flask-app-dev
+  dev-db:
+    image: postgres:16-alpine
+    container_name: dev-db
+    env_file:
+      - .env
     environment:
-      DATABASE_URL: postgresql://dev_user:DevPass2026!@db-dev:5432/dev_db
-      SECRET_KEY: dev-secret-key
-    depends_on:
-      - db-dev
+      POSTGRES_DB: ${DEV_POSTGRES_DB}
+      POSTGRES_USER: ${DEV_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${DEV_POSTGRES_PASSWORD}
+    volumes:
+      - dev_postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - dev-backend
+
+  rh-db:
+    image: postgres:16-alpine
+    container_name: rh-db
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${RH_POSTGRES_DB}
+      POSTGRES_USER: ${RH_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${RH_POSTGRES_PASSWORD}
+    volumes:
+      - rh_postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - rh-backend
+
+  dev-app:
+    build: ./dev-flask-app
+    container_name: dev-app
+    env_file:
+      - .env
+    environment:
+      DB_HOST: dev-db
+      DB_NAME: ${DEV_POSTGRES_DB}
+      DB_USER: ${DEV_POSTGRES_USER}
+      DB_PASSWORD: ${DEV_POSTGRES_PASSWORD}
+      FLASK_SECRET_KEY: ${DEV_FLASK_SECRET_KEY}
+      APP_NAME: DEV
     ports:
       - "5001:5000"
-    restart: unless-stopped
-    networks:
-      - internal
-
-  db-dev:
-    image: postgres:16-alpine
-    container_name: postgres-dev
-    environment:
-      POSTGRES_DB: dev_db
-      POSTGRES_USER: dev_user
-      POSTGRES_PASSWORD: DevPass2026!
-    volumes:
-      - dev_db_data:/var/lib/postgresql/data
-    restart: unless-stopped
-    networks:
-      - internal
-
-  app-rh:
-    build: ./app-rh
-    container_name: flask-app-rh
-    environment:
-      DATABASE_URL: postgresql://hr_user:HrPass2026!@db-rh:5432/hr_db
-      SECRET_KEY: hr-secret-key
     depends_on:
-      - db-rh
+      - dev-db
+    restart: unless-stopped
+    networks:
+      - dev-backend
+
+  rh-app:
+    build: ./rh-flask-app
+    container_name: rh-app
+    env_file:
+      - .env
+    environment:
+      DB_HOST: rh-db
+      DB_NAME: ${RH_POSTGRES_DB}
+      DB_USER: ${RH_POSTGRES_USER}
+      DB_PASSWORD: ${RH_POSTGRES_PASSWORD}
+      FLASK_SECRET_KEY: ${RH_FLASK_SECRET_KEY}
+      APP_NAME: RH
     ports:
       - "5002:5000"
+    depends_on:
+      - rh-db
     restart: unless-stopped
     networks:
-      - internal
-
-  db-rh:
-    image: postgres:16-alpine
-    container_name: postgres-rh
-    environment:
-      POSTGRES_DB: hr_db
-      POSTGRES_USER: hr_user
-      POSTGRES_PASSWORD: HrPass2026!
-    volumes:
-      - hr_db_data:/var/lib/postgresql/data
-    restart: unless-stopped
-    networks:
-      - internal
-
-networks:
-  internal:
-    driver: bridge
+      - rh-backend
 
 volumes:
-  dev_db_data:
-  hr_db_data:
+  dev_postgres_data:
+  rh_postgres_data:
+
+networks:
+  dev-backend:
+  rh-backend:
