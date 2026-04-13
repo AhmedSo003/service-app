@@ -14,6 +14,23 @@ services:
     networks:
       - dev-backend
 
+  dev-app:
+    build: ./app-dev
+    container_name: dev-app
+    env_file:
+      - .env
+    environment:
+      FLASK_SECRET_KEY: ${DEV_FLASK_SECRET_KEY}
+      DATABASE_URL: postgresql://${DEV_POSTGRES_USER}:${DEV_POSTGRES_PASSWORD}@dev-db:5432/${DEV_POSTGRES_DB}
+      APP_ZONE: dev
+    depends_on:
+      - dev-db
+    ports:
+      - "5001:5000"
+    restart: unless-stopped
+    networks:
+      - dev-backend
+
   rh-db:
     image: postgres:16-alpine
     container_name: rh-db
@@ -29,42 +46,19 @@ services:
     networks:
       - rh-backend
 
-  dev-app:
-    build: ./dev-flask-app
-    container_name: dev-app
-    env_file:
-      - .env
-    environment:
-      DB_HOST: dev-db
-      DB_NAME: ${DEV_POSTGRES_DB}
-      DB_USER: ${DEV_POSTGRES_USER}
-      DB_PASSWORD: ${DEV_POSTGRES_PASSWORD}
-      FLASK_SECRET_KEY: ${DEV_FLASK_SECRET_KEY}
-      APP_NAME: DEV
-    ports:
-      - "5001:5000"
-    depends_on:
-      - dev-db
-    restart: unless-stopped
-    networks:
-      - dev-backend
-
   rh-app:
-    build: ./rh-flask-app
+    build: ./app-rh
     container_name: rh-app
     env_file:
       - .env
     environment:
-      DB_HOST: rh-db
-      DB_NAME: ${RH_POSTGRES_DB}
-      DB_USER: ${RH_POSTGRES_USER}
-      DB_PASSWORD: ${RH_POSTGRES_PASSWORD}
       FLASK_SECRET_KEY: ${RH_FLASK_SECRET_KEY}
-      APP_NAME: RH
-    ports:
-      - "5002:5000"
+      DATABASE_URL: postgresql://${RH_POSTGRES_USER}:${RH_POSTGRES_PASSWORD}@rh-db:5432/${RH_POSTGRES_DB}
+      APP_ZONE: rh
     depends_on:
       - rh-db
+    ports:
+      - "5002:5000"
     restart: unless-stopped
     networks:
       - rh-backend
@@ -75,4 +69,6 @@ volumes:
 
 networks:
   dev-backend:
+    driver: bridge
   rh-backend:
+    driver: bridge

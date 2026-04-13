@@ -1,46 +1,47 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
-from . import db
-from .models import Project
+import os
+import time
+from flask import Flask
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import text
 
-main = Blueprint("main", __name__)
+db = SQLAlchemy()
 
+def wait_for_database(app, retries=20, delay=3):
+    with app.app_context():
+        for attempt in range(1, retries + 1):
+            try:
+                db.session.execute(text("SELECT 1"))
+                db.create_all()
+                print("Database for RH app is ready.")
+                return
+            except Exception as e:
+                db.session.rollback()
+                print(f"[RH] Waiting for database ({attempt}/{retries}): {e}")
+                time.sleep(delay)
+        raise RuntimeError("RH database is not reachable after several retries.")
 
-@main.route("/")
-def home():
-    projects = Project.query.order_by(Project.id.desc()).all()
-    return render_template("index.html", projects=projects)
+def create_app():
+    app = Flask(__name__)
+    app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "default-rh-secret")
+    app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("DATABASE_URL")
+    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
+    db.init_app(app)
 
-@main.route("/add-project", methods=["POST"])
-def add_project():
-    title = request.form.get("title", "").strip()
-    description = request.form.get("description", "").strip()
-    status = request.form.get("status", "En attente").strip()
+    from . import models
+    from .routes import main
+    from .auth import get_current_user, has_group
 
-    if not title or not description:
-        flash("Le titre et la description sont obligatoires.", "error")
-        return redirect(url_for("main.home"))
+    @app.context_processor
+    def inject_user_context():
+        user = get_current_user()
+        return {
+            "current_user": user,
+            "can_view": has_group(user, "admins", "rh-users", "rh-editors"),
+            "can_add": has_group(user, "admins", "rh-editors"),
+            "can_delete": has_group(user, "admins"),
+        }
 
-    project = Project(title=title, description=description, status=status)
-    db.session.add(project)
-    db.session.commit()
-
-    flash("Projet ajouté avec succès.", "success")
-    return redirect(url_for("main.home"))
-
-
-@main.route("/delete-project/<int:project_id>", methods=["POST"])
-def delete_project(project_id):
-    project = Project.query.get_or_404(project_id)
-
-    db.session.delete(project)
-    db.session.commit()
-
-    flash("Projet supprimé avec succès.", "success")
-    return redirect(url_for("main.home"))
-
-
-@main.route("/api/projects", methods=["GET"])
-def api_projects():
-    projects = Project.query.order_by(Project.id.desc()).all()
-    return jsonify([project.to_dict() for project in projects])
+    app.register_blueprint(main)
+    wait_for_database(app)
+    return app

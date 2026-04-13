@@ -9,7 +9,7 @@
             margin: 40px;
             background: #f4f6f9;
         }
-        h1 {
+        h1, h2 {
             color: #1f6f5c;
         }
         .container {
@@ -19,6 +19,13 @@
             padding: 25px;
             border-radius: 10px;
             box-shadow: 0 0 10px rgba(0,0,0,0.08);
+        }
+        .user-box {
+            background: #eef7f4;
+            border-left: 5px solid #1f6f5c;
+            padding: 12px 15px;
+            margin-bottom: 20px;
+            border-radius: 6px;
         }
         form {
             margin-bottom: 30px;
@@ -30,6 +37,7 @@
             margin-bottom: 15px;
             border: 1px solid #ccc;
             border-radius: 6px;
+            box-sizing: border-box;
         }
         button {
             background: #1f6f5c;
@@ -68,12 +76,42 @@
         .delete-btn:hover {
             background: #962d22;
         }
+        .readonly-box {
+            background: #fff8e1;
+            border-left: 5px solid #d4a017;
+            padding: 12px 15px;
+            margin-bottom: 20px;
+            border-radius: 6px;
+        }
+        .action-cell form {
+            margin: 0;
+        }
+        .muted {
+            color: #666;
+            font-size: 14px;
+        }
     </style>
 </head>
 <body>
 <div class="container">
     <h1>Application - Département RH</h1>
     <p>Cette application permet de gérer les employés du département RH.</p>
+
+    <div class="user-box">
+        <strong>Utilisateur connecté :</strong> {{ current_user.email if current_user.email else "Inconnu" }}<br>
+        <strong>Groupes :</strong>
+        {% if current_user.groups %}
+            {{ current_user.groups | join(', ') }}
+        {% else %}
+            Aucun groupe détecté
+        {% endif %}
+    </div>
+
+    {% if not can_add %}
+    <div class="readonly-box">
+        Vous êtes en mode lecture seule. Vous pouvez consulter les employés, mais vous ne pouvez pas en ajouter.
+    </div>
+    {% endif %}
 
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
@@ -83,8 +121,9 @@
       {% endif %}
     {% endwith %}
 
+    {% if can_add %}
     <h2>Ajouter un employé</h2>
-    <form action="/add-employee" method="POST">
+    <form action="{{ url_for('main.add_employee') }}" method="POST">
         <label>Nom complet</label>
         <input type="text" name="full_name" required>
 
@@ -99,6 +138,7 @@
 
         <button type="submit">Ajouter</button>
     </form>
+    {% endif %}
 
     <h2>Liste des employés</h2>
     <table>
@@ -122,10 +162,14 @@
                 <td>{{ employee.position }}</td>
                 <td>{{ employee.hire_date }}</td>
                 <td>{{ employee.created_at }}</td>
-                <td>
-                    <form action="/delete-employee/{{ employee.id }}" method="POST">
+                <td class="action-cell">
+                    {% if can_delete %}
+                    <form action="{{ url_for('main.delete_employee', employee_id=employee.id) }}" method="POST">
                         <button type="submit" class="delete-btn">Supprimer</button>
                     </form>
+                    {% else %}
+                    <span class="muted">Aucune action</span>
+                    {% endif %}
                 </td>
             </tr>
         {% else %}

@@ -6,27 +6,23 @@ from sqlalchemy import text
 
 db = SQLAlchemy()
 
-
 def wait_for_database(app, retries=20, delay=3):
     with app.app_context():
         for attempt in range(1, retries + 1):
             try:
                 db.session.execute(text("SELECT 1"))
                 db.create_all()
-                print("Database for HR app is ready.")
+                print("Database for RH app is ready.")
                 return
             except Exception as e:
                 db.session.rollback()
                 print(f"[RH] Waiting for database ({attempt}/{retries}): {e}")
                 time.sleep(delay)
-
-        raise RuntimeError("HR database is not reachable after several retries.")
-
+        raise RuntimeError("RH database is not reachable after several retries.")
 
 def create_app():
     app = Flask(__name__)
-
-    app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "default-hr-secret")
+    app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "default-rh-secret")
     app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("DATABASE_URL")
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
@@ -34,9 +30,18 @@ def create_app():
 
     from . import models
     from .routes import main
+    from .auth import get_current_user, has_group
+
+    @app.context_processor
+    def inject_user_context():
+        user = get_current_user()
+        return {
+            "current_user": user,
+            "can_view": has_group(user, "admins", "rh-users", "rh-editors"),
+            "can_add": has_group(user, "admins", "rh-editors"),
+            "can_delete": has_group(user, "admins"),
+        }
 
     app.register_blueprint(main)
-
     wait_for_database(app)
-
     return app
